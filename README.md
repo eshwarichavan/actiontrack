@@ -27,7 +27,7 @@ Built with Java 17, picocli, Jackson and JUnit 5. The data store is a single loc
 
 ```bash
 git clone <repo-url> actiontrack && cd actiontrack
-mvn package            # downloads dependencies, runs the 51 tests, builds target/actiontrack.jar
+mvn package            # downloads dependencies, runs the 70 tests, builds target/actiontrack.jar
 #   or offline, if the dependencies are already in ~/.m2:   mvn -o package
 ```
 
@@ -178,7 +178,7 @@ Dry run: no draft created. ActionTrack never sends email.
 ## Testing
 
 ```bash
-mvn test                                   # all 51 tests (add -o to run offline)
+mvn test                                   # all 70 tests (add -o to run offline)
 mvn test -Dtest=AcceptanceTest             # acceptance criteria AC-01…AC-33 against notes/
 mvn test -Dtest=DueDateResolverTest        # date rules
 ```
@@ -188,6 +188,9 @@ mvn test -Dtest=DueDateResolverTest        # date rules
 | `AcceptanceTest` | 11 | Full ingest/list/done/followup runs on a temp copy of `notes/` (requirements §13) |
 | `DueDateResolverTest` | 31 | Relative and absolute due dates, meeting-date formats |
 | `OwnerResolutionTest` | 7 | Owner grammar, same-first-name resolution, `--owner` lookup |
+| `ReviewFixesTest` | 10 | Regressions for the code-review fixes (identity, header, draft failure, outbox, comments) |
+| `CoreUnitTest` | 6 | Reader (empty/binary/UTF-8/BOM/CRLF/size), parser state machine, store, status rules |
+| `NeverSendTest` | 3 | Never-send guard: only `createDraft`, no send API in the source, no mail libraries |
 | `BuildSmokeTest` | 2 | Toolchain and dependencies |
 
 Tests never touch Gmail: they use `--dry-run` and the outbox. A manual Gmail check is described in `docs/test-cases.md` (TC-G-02, TC-G-15).
@@ -196,12 +199,7 @@ Tests never touch Gmail: they use `--dry-run` and the outbox. A manual Gmail che
 
 - **Gmail drafts need the manual relay step** described above. The direct MCP client (`--sender mcp`, task T-37) is not built. An end-to-end draft in a real mailbox has not been verified yet (AC-29).
 - **Not built (designed in `docs/spec.md`):** the local HTTP API `actiontrack serve` (FR-42…47, T-40), golden snapshot and performance tests.
-- **Open code-review findings** (`docs/code-review.md`), not yet fixed:
-  - **H-1:** if a later note introduces a new person with the same first name, an older item can be re-keyed. Its manual `done` then stays on an orphaned copy.
-  - **H-2:** a prose line beginning `Date:` near the top of a note can override the real header date.
-  - **H-3:** if writing the draft fails, the composed email is not printed.
-  - **H-4:** the never-send guarantee is not yet enforced by an automated test.
-  - **M-1:** a due phrase followed by extra words (`by Friday please`) is not resolved.
+- All High and most Medium code-review findings are fixed (`docs/code-review.md` §6). Deferred: making the public model fields private (M-9) and the Low cosmetic items.
 - Duplicate matching is exact after normalisation. Reworded tasks ("first wireframes" vs "updated wireframes") stay separate by design.
 - Single-user, local tool. There is no locking for concurrent runs.
 - Requires Java 17+. The spec originally named Java 21 (TD-12).

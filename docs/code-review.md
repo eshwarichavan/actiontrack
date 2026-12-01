@@ -5,7 +5,7 @@
 | Date | 2026-12-01 |
 | Commit | `5f485cb` · Java 17, 23 main classes (~1 900 LOC), 5 test classes (51 tests, all passing) |
 | Reviewer stance | Senior engineer. Findings are verified by reading the code, and the High ones by reproducing them (§3). |
-| Code changes | **None.** All fixes below await approval. |
+| Code changes | Fixes applied on 2026-12-01 (see §6). Spec decisions TD-13…TD-16. |
 
 **Severity:** Critical = data loss, security breach or sending email · High = wrong results or lost user state on realistic input · Medium = an incorrect edge case, robustness gap or spec deviation · Low = quality / maintainability.
 
@@ -102,3 +102,27 @@ B) H-1: directory growth changes identity and loses the manual done
 3. **M-1**, **M-2**, **M-3**, **M-4**, **M-5**, **M-6**: robustness (about 60 min)
 4. **M-8**: unit test gaps (about 40 min)
 5. **M-7**, **M-9**, Low items: refactors (about 45 min)
+
+## 6. Resolution (2026-12-01)
+`mvn -o clean package` gives **70 tests, 0 failures** (51 before, plus 19 new). Results on the sample `notes/` are unchanged: 31 notes, 90 items, Karan 9 open / 5 overdue.
+
+| ID | Status | Fix | Test |
+|---|---|---|---|
+| H-1 | ✅ Fixed | `Merger.reconcile()` re-keys the emptied old item, so it keeps its ID, manual done and drafts (TD-13) | `ReviewFixesTest.h1_*` |
+| H-2 | ✅ Fixed | The first `#`/`Date:`/`Attendees:` wins, and the header ends at the first other line (TD-14) | `ReviewFixesTest.h2_*` |
+| H-3 | ✅ Fixed | `DraftFailedException` carries the draft. The CLI prints it and exits 1. | `ReviewFixesTest.h3_*` (2) |
+| H-4 | ✅ Fixed | `NeverSendTest`: reflection (only `createDraft`), source scan, no mail libraries | `NeverSendTest` (3) |
+| M-1 | ✅ Fixed | Longest resolvable prefix for deadline triggers. Leftover words stay in the task (TD-15). | `ReviewFixesTest.m1_*`, `h2_*` |
+| M-2 | ✅ Fixed | Outbox written with `CREATE_NEW`, using `-2`, `-3` suffixes | `ReviewFixesTest.m2_*` |
+| M-3 | ✅ Fixed | Unique temp file + `FileChannel.force(true)` before the atomic move | `ReviewFixesTest.m3_*` |
+| M-4 | ✅ Fixed | Ambiguous key includes resolved co-owners. `list --owner` matches them. Follow-ups still exclude them. | `ReviewFixesTest.m4_*` |
+| M-5 | ✅ Fixed | `<!--` inside inline code is ignored. An unclosed comment gives warning `unclosed_comment`. | `ReviewFixesTest.m5_*` |
+| M-6 | ✅ Fixed | New skip reason `unreadable file` | code review (permission errors can't be reproduced in a portable test) |
+| M-7 | ✅ Fixed | `Draft.overdueCount()`. No more parsing of the subject. | covered by `h3_*` |
+| M-8 | ◐ Partly | `CoreUnitTest` adds reader, CRLF/BOM, size cap, state machine, store, status-rule tests. Still missing: ID-collision and large-file performance tests. | `CoreUnitTest` (6) |
+| M-9 | ⏸ Deferred | Public model fields: a refactor with no behaviour change | — |
+| L-3 | ✅ Fixed | `today` resolved once per command | — |
+| L-4, L-5 | ✅ Fixed | `DEADLINE_WORDS` set. Immutable `RULES`. | — |
+| L-11 | ✅ Fixed | "not a folder" vs "folder not found" | `ReviewFixesTest.l11_*` |
+| L-12 | ✅ Fixed | Symlinks and non-regular files are ignored (`not a regular file`) | code review (symlinks need admin rights on Windows) |
+| L-1, L-2, L-6…L-10 | ⏸ Deferred | Cosmetic / documentation | — |
