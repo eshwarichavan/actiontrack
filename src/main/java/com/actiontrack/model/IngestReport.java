@@ -13,6 +13,7 @@ public class IngestReport {
     public int itemsTotal;
     public int itemsCreated;
     public int itemsMerged;
+    public int itemsRekeyed;
     public int statusChanges;
     public List<Records.Warning> warnings = new ArrayList<>();
 

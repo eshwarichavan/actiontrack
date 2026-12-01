@@ -76,17 +76,23 @@ public final class NoteParser {
                 }
                 Matcher kv = HEADER_KV.matcher(l.trim());
                 if (l.startsWith("# ")) {
-                    title = l.substring(2).trim().replaceFirst("(?i)^meeting:\\s*", "");
+                    if (title == null) { // TD-14: first occurrence only
+                        title = l.substring(2).trim().replaceFirst("(?i)^meeting:\\s*", "");
+                    }
                     header = true;
                     last = i;
                 } else if (kv.matches()) {
                     if (kv.group(1).equalsIgnoreCase("date")) {
-                        dateRaw = kv.group(2).trim();
-                    } else {
+                        if (dateRaw == null) {
+                            dateRaw = kv.group(2).trim();
+                        }
+                    } else if (attendeesRaw == null) {
                         attendeesRaw = kv.group(2).trim();
                     }
                     header = true;
                     last = i;
+                } else if (header) {
+                    break; // TD-14: the header block ends at the first other non-blank line
                 }
             }
             if (!header) {
@@ -145,7 +151,7 @@ public final class NoteParser {
                 inFence = true;
                 continue;
             }
-            int open = line.indexOf("<!--");
+            int open = commentStart(line, 0);
             while (open >= 0) {
                 int close = line.indexOf("-->", open + 4);
                 if (close < 0) {
@@ -154,7 +160,7 @@ public final class NoteParser {
                     break;
                 }
                 line = line.substring(0, open) + line.substring(close + 3);
-                open = line.indexOf("<!--");
+                open = commentStart(line, 0);
             }
             String trimmed = line.trim();
             if (trimmed.startsWith(">")) {
@@ -183,7 +189,24 @@ public final class NoteParser {
                 items.add(new RawItem(lineNo, !m.group(1).equals(" "), text));
             }
         }
+        if (inComment) {
+            warnings.add(new Warning(file, null, "unclosed_comment",
+                    "unclosed <!-- comment: action items after it were not imported"));
+        }
         return items;
+    }
+
+    /** Index of a real "<!--" (not inside an inline `code` span), or -1 (M-5). */
+    static int commentStart(String line, int from) {
+        int idx = line.indexOf("<!--", from);
+        while (idx >= 0) {
+            long ticks = line.substring(0, idx).chars().filter(c -> c == '`').count();
+            if (ticks % 2 == 0) {
+                return idx;
+            }
+            idx = line.indexOf("<!--", idx + 4);
+        }
+        return -1;
     }
 
     static List<String> attendees(String raw) {

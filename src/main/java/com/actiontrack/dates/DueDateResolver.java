@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -23,34 +24,38 @@ public final class DueDateResolver {
     /** `for` is deliberately not a trigger (TD-03). */
     private static final Pattern TRIGGER = Pattern.compile("(?i)\\b(by|due|on|before|from|until|till)\\s+");
     private static final long ROLLOVER_DAYS = 183;
+    /** Deadline triggers: may resolve on a word prefix (TD-15) and warn when unresolved (BR-14). */
+    private static final Set<String> DEADLINE_WORDS = Set.of("by", "due", "before", "until", "till");
 
     private record Rule(Pattern pattern, BiFunction<Matcher, LocalDate, LocalDate> fn) { }
 
-    private static final List<Rule> RULES = new ArrayList<>();
+    private static final List<Rule> RULES;
 
     static {
-        rule("\\d{4}-\\d{2}-\\d{2}", (m, d) -> LocalDate.parse(m.group()));
-        rule("(?:end of day|eod|today|end of today)", (m, d) -> d);
-        rule("(?:eod tomorrow|end of day tomorrow|tomorrow)", (m, d) -> d.plusDays(1));
-        rule("end of (?:the )?week", (m, d) -> d.getDayOfWeek().getValue() >= 6 ? d : weekStart(d).plusDays(4));
-        rule("(?:end of )?next week", (m, d) -> weekStart(d).plusWeeks(1).plusDays(4));
-        rule("end of (?:the )?month", (m, d) -> d.with(TemporalAdjusters.lastDayOfMonth()));
-        rule("end of " + MON, (m, d) -> monthEnd(month(m.group(1)), d));
-        rule("mid[- ]?" + MON, (m, d) -> absolute(month(m.group(1)), 15, d));
-        rule("next " + WD, (m, d) -> weekStart(d).plusWeeks(1).plusDays(weekday(m.group(1)).get().getValue() - 1L));
-        rule("this " + WD, (m, d) -> {
+        List<Rule> r = new ArrayList<>();
+        rule(r, "\\d{4}-\\d{2}-\\d{2}", (m, d) -> LocalDate.parse(m.group()));
+        rule(r, "(?:end of day|eod|today|end of today)", (m, d) -> d);
+        rule(r, "(?:eod tomorrow|end of day tomorrow|tomorrow)", (m, d) -> d.plusDays(1));
+        rule(r, "end of (?:the )?week", (m, d) -> d.getDayOfWeek().getValue() >= 6 ? d : weekStart(d).plusDays(4));
+        rule(r, "(?:end of )?next week", (m, d) -> weekStart(d).plusWeeks(1).plusDays(4));
+        rule(r, "end of (?:the )?month", (m, d) -> d.with(TemporalAdjusters.lastDayOfMonth()));
+        rule(r, "end of " + MON, (m, d) -> monthEnd(month(m.group(1)), d));
+        rule(r, "mid[- ]?" + MON, (m, d) -> absolute(month(m.group(1)), 15, d));
+        rule(r, "next " + WD, (m, d) -> weekStart(d).plusWeeks(1).plusDays(weekday(m.group(1)).get().getValue() - 1L));
+        rule(r, "this " + WD, (m, d) -> {
             LocalDate c = weekStart(d).plusDays(weekday(m.group(1)).get().getValue() - 1L);
             return c.isAfter(d) ? c : d.with(TemporalAdjusters.next(weekday(m.group(1)).get()));
         });
-        rule(WD + ",?\\s+(\\d{1,2})" + ORD + "\\s+" + MON, (m, d) -> absolute(month(m.group(3)), Integer.parseInt(m.group(2)), d));
-        rule("(\\d{1,2})" + ORD + "\\s+" + MON + "(?:\\s+(\\d{4}))?", (m, d) -> m.group(3) != null
+        rule(r, WD + ",?\\s+(\\d{1,2})" + ORD + "\\s+" + MON, (m, d) -> absolute(month(m.group(3)), Integer.parseInt(m.group(2)), d));
+        rule(r, "(\\d{1,2})" + ORD + "\\s+" + MON + "(?:\\s+(\\d{4}))?", (m, d) -> m.group(3) != null
                 ? LocalDate.of(Integer.parseInt(m.group(3)), month(m.group(2)), Integer.parseInt(m.group(1)))
                 : absolute(month(m.group(2)), Integer.parseInt(m.group(1)), d));
-        rule(MON + "\\s+(\\d{1,2})" + ORD + "(?:,?\\s+(\\d{4}))?", (m, d) -> m.group(3) != null
+        rule(r, MON + "\\s+(\\d{1,2})" + ORD + "(?:,?\\s+(\\d{4}))?", (m, d) -> m.group(3) != null
                 ? LocalDate.of(Integer.parseInt(m.group(3)), month(m.group(1)), Integer.parseInt(m.group(2)))
                 : absolute(month(m.group(1)), Integer.parseInt(m.group(2)), d));
-        rule(WD, (m, d) -> d.with(TemporalAdjusters.next(weekday(m.group(1)).get())));
-        rule(MON, (m, d) -> monthEnd(month(m.group(1)), d));
+        rule(r, WD, (m, d) -> d.with(TemporalAdjusters.next(weekday(m.group(1)).get())));
+        rule(r, MON, (m, d) -> monthEnd(month(m.group(1)), d));
+        RULES = List.copyOf(r);
     }
 
     private DueDateResolver() { }
@@ -69,18 +74,31 @@ public final class DueDateResolver {
             words.add(m.group(1).toLowerCase(Locale.ROOT));
         }
         for (int i = triggers.size() - 1; i >= 0; i--) {
+            String word = words.get(i);
             String phrase = text.substring(triggers.get(i)[1]);
             Optional<LocalDate> resolved = resolve(phrase, meeting);
+            String leftover = "";
+            if (resolved.isEmpty() && DEADLINE_WORDS.contains(word)) {
+                // TD-15 (review M-1): longest resolvable word prefix, e.g. "Friday please" -> Friday
+                String[] w = phrase.trim().split("\\s+");
+                for (int k = w.length - 1; k >= 1 && resolved.isEmpty(); k--) {
+                    resolved = resolve(String.join(" ", java.util.Arrays.copyOfRange(w, 0, k)), meeting);
+                    if (resolved.isPresent()) {
+                        phrase = String.join(" ", java.util.Arrays.copyOfRange(w, 0, k));
+                        leftover = String.join(" ", java.util.Arrays.copyOfRange(w, k, w.length));
+                    }
+                }
+            }
             if (resolved.isEmpty()) {
                 continue;
             }
-            String word = words.get(i);
             String task = text.substring(0, triggers.get(i)[0]);
             if (word.equals("due")) {
                 task = task.replaceFirst(",\\s*[A-Za-z]+\\s*$", "");
             }
-            task = cleanTail(task);
-            String raw = text.substring(triggers.get(i)[0]).trim();
+            task = cleanTail(task) + (leftover.isEmpty() ? "" : " " + leftover);
+            String raw = leftover.isEmpty() ? text.substring(triggers.get(i)[0]).trim()
+                    : text.substring(triggers.get(i)[0], triggers.get(i)[1]) + phrase;
             if (word.equals("from")) {
                 return new Result(task, null, raw, "starts " + resolved.get(), false);
             }
@@ -89,8 +107,7 @@ public final class DueDateResolver {
         for (int i = triggers.size() - 1; i >= 0; i--) {
             String word = words.get(i);
             String phrase = text.substring(triggers.get(i)[1]).trim();
-            if ((word.equals("by") || word.equals("due") || word.equals("before") || word.startsWith("t") || word.equals("until"))
-                    && !phrase.contains("%") && phrase.split("\\s+").length <= 3) {
+            if (DEADLINE_WORDS.contains(word) && !phrase.contains("%") && phrase.split("\\s+").length <= 3) {
                 return new Result(text, null, text.substring(triggers.get(i)[0]).trim(), null, true);
             }
         }
@@ -164,7 +181,7 @@ public final class DueDateResolver {
         return s.replaceAll("[\\s,;:—–-]+$", "").trim();
     }
 
-    private static void rule(String regex, BiFunction<Matcher, LocalDate, LocalDate> fn) {
-        RULES.add(new Rule(Pattern.compile(regex), fn));
+    private static void rule(List<Rule> rules, String regex, BiFunction<Matcher, LocalDate, LocalDate> fn) {
+        rules.add(new Rule(Pattern.compile(regex), fn));
     }
 }

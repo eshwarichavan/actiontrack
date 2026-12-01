@@ -1,6 +1,5 @@
 package com.actiontrack.parser;
 
-import com.actiontrack.error.ActionTrackException;
 import com.actiontrack.error.MalformedNoteException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -31,7 +30,7 @@ public final class NoteReader {
             }
             bytes = Files.readAllBytes(file);
         } catch (IOException e) {
-            throw ActionTrackException.runtime("IO_ERROR", "cannot read " + file + ": " + e.getMessage());
+            throw new MalformedNoteException(MalformedNoteException.UNREADABLE, e.getMessage()); // review M-6
         }
         if (bytes.length == 0) {
             throw new MalformedNoteException(MalformedNoteException.EMPTY, null);

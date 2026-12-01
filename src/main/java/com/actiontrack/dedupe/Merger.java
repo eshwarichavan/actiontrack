@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,8 +24,12 @@ public final class Merger {
 
     private final TreeMap<String, Item> items;
     private final Map<String, String> idByKey = new HashMap<>();
+    /** (file, line) of every dropped mention → the item it belonged to before this run (TD-13). */
+    private final Map<String, String> previousOwnerOf = new HashMap<>();
+    private final Set<String> createdThisRun = new LinkedHashSet<>();
     private int created;
     private int merged;
+    private int rekeyed;
 
     public Merger(TreeMap<String, Item> items) {
         this.items = items;
@@ -35,12 +40,54 @@ public final class Merger {
 
     public int created() { return created; }
     public int merged() { return merged; }
+    public int rekeyed() { return rekeyed; }
 
     /** TD-04: a re-ingested file's old mentions are replaced by its current ones. */
     public void dropMentionsFrom(Set<String> files) {
         for (Item i : items.values()) {
+            for (Mention m : i.mentions) {
+                if (files.contains(m.file)) {
+                    previousOwnerOf.put(location(m), i.id);
+                }
+            }
             i.mentions.removeIf(m -> files.contains(m.file));
         }
+    }
+
+    /**
+     * TD-13 (code review H-1): if a mention moved to a new key only because owner resolution changed,
+     * and its previous item is now empty, re-key the previous item so it keeps its ID, manual done and drafts.
+     */
+    public void reconcile() {
+        for (String newId : createdThisRun) {
+            Item fresh = items.get(newId);
+            if (fresh == null) {
+                continue;
+            }
+            String oldId = null;
+            for (Mention m : fresh.mentions) {
+                oldId = previousOwnerOf.get(location(m));
+                if (oldId != null) {
+                    break;
+                }
+            }
+            Item old = oldId == null ? null : items.get(oldId);
+            if (old == null || old == fresh || !old.mentions.isEmpty()) {
+                continue;
+            }
+            idByKey.remove(old.key);
+            old.key = fresh.key;
+            old.mentions = fresh.mentions;
+            items.remove(newId);
+            idByKey.put(old.key, old.id);
+            created--;
+            rekeyed++;
+        }
+        createdThisRun.clear();
+    }
+
+    private static String location(Mention m) {
+        return m.file + "\u0000" + m.line;
     }
 
     public void add(Mention mention) {
@@ -53,6 +100,7 @@ public final class Merger {
             item.key = key;
             items.put(item.id, item);
             idByKey.put(key, item.id);
+            createdThisRun.add(item.id);
             created++;
         } else {
             item = items.get(id);

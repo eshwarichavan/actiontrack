@@ -37,13 +37,18 @@ public final class Normalizer {
                 o.sort(null);
                 return String.join("+", o);
             }
-            case Item.AMBIGUOUS: {
+            case Item.AMBIGUOUS: { // TD-16 (review M-4): keep resolved co-owners in the key
+                List<String> o = new ArrayList<>();
+                for (String n : m.owners) {
+                    o.add(n.toLowerCase(Locale.ROOT));
+                }
+                o.sort(null);
                 List<String> c = new ArrayList<>();
                 for (String n : m.ownerCandidates) {
                     c.add(n.toLowerCase(Locale.ROOT));
                 }
                 c.sort(null);
-                return "?" + String.join("|", c);
+                return String.join("+", o) + "?" + String.join("|", c);
             }
             case Item.UNOWNED:
                 return "-" + (m.ownerRaw == null ? "" : m.ownerRaw.toLowerCase(Locale.ROOT));

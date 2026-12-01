@@ -7,6 +7,7 @@ public class MalformedNoteException extends RuntimeException {
     public static final String BINARY = "not text / binary";
     public static final String NO_HEADER = "missing meeting header";
     public static final String BAD_DATE = "missing or unparseable date";
+    public static final String UNREADABLE = "unreadable file";
 
     private final String reason;
     private final String detail;
