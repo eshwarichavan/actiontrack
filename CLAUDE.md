@@ -59,11 +59,11 @@ Rules:
 
 ## 4. Technology stack (spec TD-12, details in `docs/tasks.md` §0)
 
-- **Java 21**, Maven (offline, cached versions), shaded jar. No frontend (CLI only).
+- **Java, bytecode target 17** (Maven runs on JDK 17), Maven offline with cached versions (`pom.xml`), shaded jar. No frontend (CLI only).
 - CLI: picocli 4.1.4. API: JDK `com.sun.net.httpserver`, localhost, bearer token.
 - Dates: `java.time` plus our own rule table. No NLP date libraries, because the rules must be deterministic.
 - Store: one JSON file (`.actiontrack/store.json`) via Jackson 2.17.2, atomic move.
-- Tests: JUnit 5.10.3.
+- Tests: JUnit 5.12.2, surefire 3.5.3.
 - Email: Gmail MCP connector, **create-draft only**, via the `DraftSender` outbox (default) or mcp (spec §13).
 
 ## 5. Architecture (details: `docs/implementation-plan.md` §2–§3, Java mapping in `docs/tasks.md` §0)
@@ -107,7 +107,7 @@ Full list: `docs/requirements.md` §8 (BR-xx) and §9 (C-xx). Most important:
 
 ## 7. Coding conventions
 
-- Java 21 idioms: records for data, `final` classes, no Lombok, no Spring.
+- Java 17 idioms: records for data, `final` classes, no Lombok, no Spring.
 - Small pure static/instance methods. Records for `Note`, `Mention`, `IngestReport`.
 - No business logic in `cli/`. No `System.out` outside `cli/`.
 - Errors: raise our own exceptions (`MalformedNoteError(reason)`, `AmbiguousOwnerError`, …),

@@ -10,13 +10,13 @@
 ## 0. Java stack (replaces the Python stack in plan §1)
 | Concern | Choice | Version (from the local Maven cache, works offline) |
 |---|---|---|
-| Language / runtime | Java (records, switch expressions, text blocks) | 21 LTS (installed) |
-| Build | Maven, one module, shaded executable jar | 3.6.3 · `maven-shade-plugin` 3.5.0 |
+| Language / runtime | Java (records, switch expressions, text blocks) | **Bytecode target 17** (`maven.compiler.release=17`). Maven runs on JDK 17 via `JAVA_HOME`. Runs on 17 and 21. |
+| Build | Maven, one module, shaded executable jar | 3.6.3 · `maven-shade-plugin` **3.6.0** · compiler 3.13.0 · jar 3.4.2 · resources 3.3.1 |
 | CLI | picocli (sub-commands, typed options, exit codes) | `info.picocli:picocli` 4.1.4 |
 | JSON store / API bodies | Jackson databind. Dates stored as ISO strings. | `com.fasterxml.jackson.core:jackson-databind` 2.17.2 |
 | HTTP API | JDK built-in `com.sun.net.httpserver.HttpServer` | JDK 21 |
 | Dates | `java.time` (`LocalDate`, `DayOfWeek`, `TemporalAdjusters`) + our own rule table | JDK 21 |
-| Tests | JUnit 5 (`@ParameterizedTest`, `@TempDir`) | `junit-jupiter` 5.10.3 · surefire 3.2.5 |
+| Tests | JUnit 5 (`@ParameterizedTest`, `@TempDir`) | `junit-jupiter` **5.12.2** · surefire **3.5.3** |
 | Launch | `actiontrack.cmd` / `actiontrack` wrapper scripts → `java -jar target/actiontrack.jar` | — |
 
 **Python → Java mapping of the plan's modules** (same responsibilities, same 9-module layout):
@@ -45,7 +45,7 @@ Test files mirror the packages: `src/test/java/com/actiontrack/<pkg>/<Class>Test
 ## M1 — Project setup and configuration
 | ID | Task | Req | Spec | TCs | Files | Deps | Definition of Done | Pri |
 |---|---|---|---|---|---|---|---|---|
-| T-01 | Maven project: Java 21, picocli, Jackson, JUnit 5, shade plugin (main class `com.actiontrack.cli.ActionTrackCli`, final name `actiontrack`) | C-01 | §1.1 | — | `pom.xml` | — | `mvn -q -o package` builds `target/actiontrack.jar` | P1 |
+| T-01 ✅ | Maven project: Java 21, picocli, Jackson, JUnit 5, shade plugin (main class `com.actiontrack.cli.ActionTrackCli`, final name `actiontrack`) | C-01 | §1.1 | — | `pom.xml` | — | `mvn -q -o package` builds `target/actiontrack.jar` | P1 |
 | T-02 | Launcher scripts + `.gitignore` (`target/`, `.actiontrack/`, `people.json`) + `people.example.json` | C-01, FR-38 | §3.2 | — | `actiontrack.cmd`, `actiontrack`, `.gitignore`, `people.example.json` | T-01 | `actiontrack --help` runs from the repo root | P1 |
 | T-03 | picocli root command with global options `--store`, `--today`, `--people`, `-v`, `-q`, plus env fallbacks (`ACTIONTRACK_STORE`, `ACTIONTRACK_PEOPLE`) and empty sub-command stubs | FR-39, FR-40, FR-41 | §2.0, plan §15 | TC-C-39, TC-C-40, TC-I-30 | `cli/ActionTrackCli.java`, `cli/*Command.java` | T-01 | `--help` lists 5 commands. An unknown command exits 2. | P1 |
 | T-04 | Shared test fixtures: copy `notes/` to `@TempDir`, TODAY = 2026-10-15, temp store, helper `run(String... argv)` capturing stdout/stderr/exit code | NFR-09 | plan §14 | all | `src/test/java/com/actiontrack/TestSupport.java` | T-03 | A sample test using the helper passes | P1 |
