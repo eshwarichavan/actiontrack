@@ -132,7 +132,7 @@ Test files mirror the packages: `src/test/java/com/actiontrack/<pkg>/<Class>Test
 | T-41 | End-to-end positive, negative, boundary and edge suites | all | — | TC-P-01…04, TC-N-01…05, TC-B-01, 02, TC-E-01…06 | `src/test/java/.../e2e/*Test.java` | T-34 | Green | P1 |
 | T-42 | Golden snapshot `list --json --today 2026-10-15` + ID stability | NFR-05, FR-15 | §10 | TC-R-02, TC-R-03 | `src/test/resources/golden/list.json` | T-41 | Snapshot committed | P2 |
 | T-43 | Performance check (ingest < 2 s, list of 10k items < 1 s) and a long-note test | NFR-02 | — | TC-I-19, TC-I-20 | test | T-41 | Within limits | P3 |
-| T-44 | Smoke run on `notes/` + README (install, usage, design summary, limitations, deferred items) | — | — | TC-R-01 | `README.md` | T-41 | `mvn -o verify` green. Real output pasted in the README. | P1 |
+| T-44 ✅ | Smoke run on `notes/` + README (install, usage, design summary, limitations, deferred items) | — | — | TC-R-01 | `README.md` | T-41 | `mvn -o verify` green. Real output pasted in the README. | P1 |
 | T-45 | Final `/export`, commit, push to the remote with all `exports/` | C-03 | — | — | `exports/*` | T-44 | Pushed. The remote shows code + all exports. | P1 |
 
 ---
