@@ -58,7 +58,7 @@ It provides four commands:
 - Editing or rewriting the source note files. The notes are read-only input.
 - Non-Markdown inputs (`.txt`, `.docx`, PDFs, images), even if they contain task-like lines.
 - Natural-language extraction of tasks from free prose (e.g. "Sam will rotate the staging credentials" in a Discussion paragraph) when the task is not written as a checkbox item.
-- Multi-user or networked use, a web UI, or calendar integration.
+- Multi-user or remote networked use, a web UI, or calendar integration. (A **local** HTTP API for the operator is in scope, see §6.6.)
 - Recurring tasks, task priorities, sub-task hierarchies.
 - Recursive scanning of sub-folders (unless decided otherwise, see D-10).
 
@@ -139,6 +139,18 @@ It provides four commands:
 | FR-40 | Every command shall accept an option to override "today" (e.g. `--today YYYY-MM-DD`) so that overdue logic is deterministic and testable. |
 | FR-41 | Every command shall support a `--store <path>` option (with a sensible default) to choose the data store location. |
 
+### 6.6 Local HTTP API — `actiontrack serve`
+(Added after the requirements review at the assignment's request. Details are in `docs/spec.md` §16.)
+
+| ID | Requirement |
+|---|---|
+| FR-42 | `actiontrack serve` shall expose the four operations (ingest, list, done, followup) as a JSON HTTP API on localhost, using the **same service layer** as the CLI so the business rules are identical. |
+| FR-43 | Every API endpoint except health shall require a bearer token. Requests without a valid token are rejected with 401. |
+| FR-44 | The API shall validate every request (types, allowed values, body size) and return a uniform JSON error structure with a stable error code. |
+| FR-45 | The API shall map outcomes to HTTP status codes consistently with the CLI exit codes (validation → 400, not found → 404, ambiguous owner → 409, connector failure → 502). |
+| FR-46 | `POST /followups` shall only ever create drafts (BR-19). No endpoint can send email. |
+| FR-47 | Ingest through the API shall only read folders inside a configured notes root (no arbitrary file-system access). |
+
 ## 7. Non-Functional Requirements
 
 | ID | Category | Requirement |
@@ -187,7 +199,7 @@ It provides four commands:
 | BR-11 | Weekday names and abbreviations (`Friday`, `Wed`, `Mon`, `Wednesday`) resolve to the next occurrence of that weekday after M. | `by Friday` → 2026-09-04 |
 | BR-12 | `next <weekday>` resolves to that weekday in the **following** week (the week after the one containing M). | M = Mon 2026-10-05: `next Tuesday` → 2026-10-13 |
 | BR-13 | `tomorrow` / `EOD tomorrow` → M + 1. `EOD` / `today` → M. `end of week` → the Friday of M's week. `end of next week` → the Friday of the following week. `end of month` → the last day of M's month. | `end of next week` → 2026-09-11 |
-| BR-14 | Vague periods (`mid-October` → 15th; `for November` → last day of November) shall resolve to a documented convention (D-06). If no convention covers a phrase, the item is stored with **no resolved due date**, the raw phrase is kept, and a warning is reported. |
+| BR-14 | Vague periods (`mid-October` → 15th; `by November` → last day of November). `for <date|month>` is **not** a deadline (it names what is being scheduled), so it gives no due date (spec TD-03) shall resolve to a documented convention (D-06). If no convention covers a phrase, the item is stored with **no resolved due date**, the raw phrase is kept, and a warning is reported. |
 | BR-15 | Phrases that are not deadlines (`from 9 Oct` = a start date, `on <date>` = event date) follow D-07. Default: `on <date>` is treated as the due date, and `from <date>` is treated as a start date, so the item has no due date. |
 
 ### 8.4 Status
@@ -311,7 +323,7 @@ Every case below was observed in the sample `notes/` folder unless it is marked 
 | E-36 | `by next Tuesday` | 2026-10-05 (Mon) | 2026-10-13 |
 | E-37 | `by Oct 3rd`, `results due 15 October` | 2026-09-30 | 2026-10-03, 2026-10-15 |
 | E-38 | `by mid-October` | 2026-09-30 | 2026-10-15 (per D-06) |
-| E-39 | `for November` | 2026-10-14 | 2026-11-30 (per D-06) |
+| E-39 | `for November` ("schedule the QBR for November") | 2026-10-14 | No due date. Phrase stays in the task (spec TD-03). |
 | E-40 | `from 9 Oct` (start date) | 2026-09-29 | No due date (per D-07) |
 | E-41 | `on 2026-10-14` | 2026-10-06 | 2026-10-14 |
 | E-42 | `— proposal by 2026-10-09` | 2026-10-02 | 2026-10-09 |
@@ -396,7 +408,7 @@ These must be settled before or during design. A proposed default is given so wo
 | **D-03** | How aggressive should duplicate matching be (exact after normalisation vs fuzzy similarity)? | Exact-normalised / fuzzy with threshold | Exact-normalised. Avoid false merges. |
 | **D-04** | Can a later `[ ]` in the notes reopen a manually done item? | Never / only if newer / always | Only if the note's meeting date is after the manual done date |
 | **D-05** | Where do owner email addresses come from? | Config file `people.yaml` / CLI `--to` flag / Gmail contacts lookup | Config file, with a `--to` override |
-| **D-06** | Conventions for vague periods (`mid-<month>`, `for <month>`, `end of month`) | Resolve / leave undated | `mid` = 15th, `for <month>` = last day, `end of month` = last day |
+| **D-06** | Conventions for vague periods (`mid-<month>`, `for <month>`, `end of month`) | Resolve / leave undated | `mid` = 15th, `by <month>` / `end of month` = last day. `for <month>` = not a due date (**resolved in spec TD-03**) |
 | **D-07** | `from <date>` and `on <date>` phrases | Due / start / ignore | `on` = due date. `from` = no due date, phrase kept. |
 | **D-08** | Use the file-name date when the body date is missing or bad? | Yes / No | No. Treat as malformed (keeps E-04 as a malformed case). |
 | **D-09** | Extract table rows and `ACTION:` lines? | Yes / No | No (checkbox only). Report them as "possible actions not imported". |

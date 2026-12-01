@@ -14,6 +14,7 @@ and drafts follow-up emails as **Gmail drafts** (via the Gmail MCP connector). I
 | `actiontrack list [--owner] [--status open\|done\|overdue] [--due-before <date>]` | Show items |
 | `actiontrack done <id>` | Mark an item done |
 | `actiontrack followup <owner> [--dry-run]` | One Gmail **draft** per owner covering open and overdue items |
+| `actiontrack serve` | Local JSON HTTP API over the same service layer (spec §16) |
 
 Objectives: one consolidated, de-duplicated list of action items, true status per item,
 relative deadlines resolved to real dates, safe one-command follow-ups, no crash on messy
@@ -24,8 +25,8 @@ input. Full list: `docs/requirements.md` §3.
 | Doc | Path | Phase / status |
 |---|---|---|
 | Problem statement (verbatim + reconstruction) | `docs/00-problem-statement.md` | done |
-| Requirements (FR / NFR / BR / edge cases / AC / open decisions) | `docs/requirements.md` | done, decisions D-01..D-14 open |
-| Specification / design | `docs/specification.md` | next |
+| Requirements (FR / NFR / BR / edge cases / AC / decisions) | `docs/requirements.md` | done, decisions resolved in spec §15 |
+| Specification / design (incl. HTTP API §16) | `docs/spec.md` | approved |
 | Test cases | `docs/test-cases.md` | after spec |
 | Implementation plan | `docs/implementation-plan.md` | after spec |
 | Tasks (checklist, one line per task) | `docs/tasks.md` | after plan |
@@ -40,7 +41,7 @@ Do not improvise its content inside another phase.
 Each phase is a **separate Claude Code session**. Handover happens only through files in `docs/`.
 
 1. **Requirements**: `docs/requirements.md`
-2. **Specification**: `docs/specification.md`. Resolves the open decisions (D-xx) and defines
+2. **Specification**: `docs/spec.md`. Resolves the open decisions (D-xx) and defines
    modules, data model, parsing grammar, the date-resolution table and the CLI contract.
 3. **Test cases**: `docs/test-cases.md`. Every AC-xx maps to at least one TC-xx.
 4. **Implementation plan + tasks**: `docs/implementation-plan.md`, `docs/tasks.md`
@@ -52,18 +53,18 @@ Rules:
 - Never write code that is not traceable to an FR/BR. Reference IDs in commit messages and
   test names (e.g. `test_br07_single_priya_resolves_to_full_name`).
 - If implementation reveals a gap in the spec, update the spec doc first, then the code.
-- A decision changed mid-project is recorded in `docs/specification.md` under "Decisions".
+- A decision changed mid-project is recorded in `docs/spec.md` §15 under "Decisions".
 - Tick items in `docs/tasks.md` as they are completed.
 - End every session with `/export` and save the export to `exports/NN-<phase>.md`.
 
-## 4. Technology stack (proposed, to be confirmed in the specification)
+## 4. Technology stack (confirmed in spec §1.1)
 
 - **Python 3.11+**, standard library first.
-- CLI: `argparse` (or `click` if the spec chooses it), exposed as the `actiontrack` console script.
+- CLI: `argparse`, exposed as the `actiontrack` console script. API: stdlib `http.server`, localhost, bearer token.
 - Dates: `datetime` plus our own resolver. No heavy NLP date libraries, because the rules must be deterministic.
-- Store: one local file (JSON or SQLite, decided in spec D-13). Atomic writes.
+- Store: one JSON file (`.actiontrack/store.json`), atomic replace.
 - Tests: `pytest`.
-- Email: Gmail MCP connector, **create-draft only** (integration approach is decision D-01).
+- Email: Gmail MCP connector, **create-draft only**, via the `DraftSender` outbox (default) or mcp (spec §13).
 
 ## 5. Architecture (target, details in the spec)
 
@@ -77,14 +78,16 @@ src/actiontrack/
   dedupe.py       # normalisation key + merge/status propagation (BR-01..BR-06)
   store.py        # persistence, stable IDs, atomic save
   status.py       # effective status / overdue at query time (BR-16..BR-18)
-  followup.py     # compose email; DraftSender interface (Gmail MCP impl + dry-run impl)
+  followup.py     # compose email; DraftSender interface (outbox / mcp / dry-run)
+  service.py      # use-cases shared by CLI and API
+  api.py          # HTTP API: auth, validation, error mapping. No business logic.
 tests/
   unit/           # one file per module
   integration/    # full runs against notes/ fixture
 notes/            # sample input. READ-ONLY, never modify.
 ```
 
-Dependencies flow one way: `cli → services → (parser, owners, dates, dedupe, store)`.
+Dependencies flow one way: `cli | api → service → (parser, owners, dates, dedupe, store)`.
 The modules are pure functions where possible, with I/O only in `scanner`, `store`, `cli` and the sender.
 
 ## 6. Business rules and constraints you must not break
