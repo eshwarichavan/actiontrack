@@ -29,7 +29,7 @@ input. Full list: `docs/requirements.md` §3.
 | Specification / design (incl. HTTP API §16) | `docs/spec.md` | approved |
 | Test cases | `docs/test-cases.md` | done |
 | Implementation plan | `docs/implementation-plan.md` | approved (stack superseded by Java, see tasks.md §0) |
-| Tasks (milestones M1–M12, T-01…T-45) | `docs/tasks.md` | awaiting approval |
+| Tasks (milestones M1–M12, T-01…T-45) | `docs/tasks.md` | approved, T-01…T-34 done |
 | Session plan / time budget | `docs/PLAN.md` | reference |
 | Conversation exports | `exports/` | one file per session |
 

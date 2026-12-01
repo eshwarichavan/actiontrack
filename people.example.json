@@ -1,0 +1,6 @@
+{
+  "people": [
+    { "name": "Karan Joshi", "email": "karan.joshi@example.com" },
+    { "name": "Priya Nair", "email": "priya.nair@example.com" }
+  ]
+}

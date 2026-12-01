@@ -167,7 +167,7 @@
 ### 2.1 Ingest pipeline on the sample `notes/`
 | ID | Req | Spec | Type | Scenario | Pre | Input | Steps | Expected | Pri |
 |---|---|---|---|---|---|---|---|---|---|
-| TC-I-01 | FR-01, FR-09, FR-11, FR-16, BR-22, BR-23, AC-01, AC-02, AC-03 | §2.1, §4.1 | + | Full ingest report | S0 | `notes/` | `ingest notes/` | exit 0, no traceback. Skipped exactly: notes-final-v2 → empty file, scratch → not text / binary, untitled → missing meeting header, sales-pipeline → missing or unparseable date. Ignored: offsite-draft.txt. 30 notes ingested. | P1 |
+| TC-I-01 | FR-01, FR-09, FR-11, FR-16, BR-22, BR-23, AC-01, AC-02, AC-03 | §2.1, §4.1 | + | Full ingest report | S0 | `notes/` | `ingest notes/` | exit 0, no traceback. Skipped exactly: notes-final-v2 → empty file, scratch → not text / binary, untitled → missing meeting header, sales-pipeline → missing or unparseable date. Ignored: offsite-draft.txt. 31 notes ingested. | P1 |
 | TC-I-02 | FR-10, AC-04 | §4.1 | E | Missing attendees warning | S0 | `notes/` | ingest | warning `no_attendees` for `2026-09-23-standup.md`. Its 2 items imported. | P1 |
 | TC-I-03 | FR-05, AC-05 | §4.3 | − | Fake tasks not imported | S1 | — | `list --json` | no task contains `remediate finding`, `buy hardware tokens` or `refresh the brand kit`. Karan's refund item has exactly 1 mention (incident-review line 17, no due date). | P1 |
 | TC-I-04 | FR-04, AC-06 | §5.1 | + | `*`, `+` and nested items | S1 | — | `list --json` | items exist for: Karan validate targets (due 10-05), Lena customer survey (10-15), Sam on-call rotation (10-15), Sam cut cloud costs (10-09), Meera Q4 pipeline forecast (10-07) | P1 |
