@@ -18,7 +18,7 @@ public final class Records {
                        List<RawItem> items, List<Warning> warnings) { }
 
     /** A composed follow-up email. Only ever created as a draft (BR-19). */
-    public record Draft(String owner, String to, String subject, String body, List<String> itemIds) { }
+    public record Draft(String owner, String to, String subject, String body, List<String> itemIds, int overdueCount) { }
 
     /** Outcome of a sender: a reference to the created / queued draft (FR-36). */
     public record DraftResult(String ref, String message) { }

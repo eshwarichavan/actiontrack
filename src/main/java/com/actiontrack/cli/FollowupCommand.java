@@ -1,6 +1,7 @@
 package com.actiontrack.cli;
 
 import com.actiontrack.error.ActionTrackException;
+import com.actiontrack.error.DraftFailedException;
 import com.actiontrack.followup.DraftSender;
 import com.actiontrack.model.Records.Draft;
 import com.actiontrack.service.ActionTrackService;
@@ -59,19 +60,22 @@ class FollowupCommand extends BaseCommand {
         } else {
             throw ActionTrackException.usage("--sender must be outbox or mcp (got \"" + sender + "\")");
         }
-        ActionTrackService.FollowupResult r = svc.followup(owner, to, s);
+        ActionTrackService.FollowupResult r;
+        try {
+            r = svc.followup(owner, to, s);
+        } catch (DraftFailedException e) { // FR-37: never lose the composed email
+            out.println("Draft could not be created. Composed email (copy it manually):");
+            printDraft(out, e.draft());
+            throw e;
+        }
         if (r.nothingToDo()) {
             out.println("Nothing to follow up for " + r.owner() + ".");
             return 0;
         }
         Draft d = r.draft();
-        int overdue = d.subject().contains("overdue") ? Integer.parseInt(d.subject().replaceAll(".*\\((\\d+) overdue\\).*", "$1")) : 0;
+        int overdue = d.overdueCount();
         if (dryRun) {
-            out.println("To: " + d.to());
-            out.println("Subject: " + d.subject());
-            out.println("---");
-            out.print(d.body());
-            out.println("---");
+            printDraft(out, d);
             out.println("Dry run: no draft created. ActionTrack never sends email.");
             return 0;
         }
@@ -81,5 +85,13 @@ class FollowupCommand extends BaseCommand {
         out.println("      then run: actiontrack followup --confirm \"" + r.result().ref() + "\" --draft-id <draft id>");
         out.println("ActionTrack never sends email.");
         return 0;
+    }
+
+    private static void printDraft(PrintWriter out, Draft d) {
+        out.println("To: " + d.to());
+        out.println("Subject: " + d.subject());
+        out.println("---");
+        out.print(d.body());
+        out.println("---");
     }
 }

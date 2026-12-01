@@ -4,6 +4,7 @@ import com.actiontrack.dates.DueDateResolver;
 import com.actiontrack.dedupe.Merger;
 import com.actiontrack.dedupe.StatusRules;
 import com.actiontrack.error.ActionTrackException;
+import com.actiontrack.error.DraftFailedException;
 import com.actiontrack.error.MalformedNoteException;
 import com.actiontrack.followup.DraftSender;
 import com.actiontrack.followup.EmailComposer;
@@ -25,6 +26,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -63,8 +65,11 @@ public final class ActionTrackService {
     // ---------------------------------------------------------------- ingest (FR-01..FR-16)
 
     public IngestReport ingest(Path folder) {
-        if (!Files.isDirectory(folder)) {
+        if (!Files.exists(folder)) {
             throw ActionTrackException.usage("folder not found: " + folder);
+        }
+        if (!Files.isDirectory(folder)) {
+            throw ActionTrackException.usage("not a folder: " + folder);
         }
         List<Path> files;
         try (Stream<Path> s = Files.list(folder)) {
@@ -76,11 +81,15 @@ public final class ActionTrackService {
         report.folder = folder.toString();
         List<Note> notes = new ArrayList<>();
         for (Path f : files) {
-            if (Files.isDirectory(f)) {
+            if (Files.isDirectory(f, LinkOption.NOFOLLOW_LINKS)) {
                 continue; // D-10: not recursive
             }
             String name = f.getFileName().toString();
             report.filesScanned++;
+            if (!Files.isRegularFile(f, LinkOption.NOFOLLOW_LINKS)) { // review L-12: never follow links out of the folder
+                report.ignored.add(new IngestReport.FileIssue(name, "not a regular file", null));
+                continue;
+            }
             if (!NoteReader.isMarkdown(f)) {
                 report.ignored.add(new IngestReport.FileIssue(name, "not a .md file", null));
                 continue;
@@ -119,6 +128,7 @@ public final class ActionTrackService {
                 }
             }
         }
+        merger.reconcile();
         merger.deriveAll();
         for (Map.Entry<String, String> e : before.entrySet()) {
             Item i = data.items.get(e.getKey());
@@ -128,6 +138,7 @@ public final class ActionTrackService {
         }
         report.itemsCreated = merger.created();
         report.itemsMerged = merger.merged();
+        report.itemsRekeyed = merger.rekeyed();
         report.itemsTotal = data.items.size();
         data.people = new ArrayList<>(people);
         data.updatedAt = cfg.today().toString();
@@ -196,7 +207,8 @@ public final class ActionTrackService {
         String person = owner == null ? null : new PeopleDirectory(data.people).lookup(owner);
         List<Item> out = new ArrayList<>();
         for (Item i : data.items.values()) {
-            if (person != null && !(Item.RESOLVED.equals(i.ownerState) && i.owners.contains(person))) {
+            if (person != null && !(i.owners.contains(person) // review M-4: resolved co-owners of ambiguous items match
+                    && (Item.RESOLVED.equals(i.ownerState) || Item.AMBIGUOUS.equals(i.ownerState)))) {
                 continue;
             }
             if (!StatusRules.matches(status, StatusRules.effectiveStatus(i, cfg.today()))) {
@@ -265,7 +277,11 @@ public final class ActionTrackService {
                     "no email address for " + person + ". Add it to people.json or pass --to.");
         }
         Draft draft = EmailComposer.compose(person, recipient, mine, cfg.today());
-        return new FollowupResult(person, draft, sender.createDraft(draft));
+        try {
+            return new FollowupResult(person, draft, sender.createDraft(draft));
+        } catch (ActionTrackException e) {
+            throw new DraftFailedException(e, draft);
+        }
     }
 
     /** Records a Gmail draft id created from an outbox file (TD-02). Returns the number of items updated. */

@@ -12,11 +12,14 @@ import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 
 /** JSON store: load, deterministic serialisation, atomic save (spec §10, NFR-04, NFR-05). */
 public final class JsonStore {
@@ -70,9 +73,12 @@ public final class JsonStore {
             if (dir != null) {
                 Files.createDirectories(dir);
             }
-            String json = toJson(data);
-            Path tmp = path.resolveSibling(path.getFileName() + ".tmp");
-            Files.writeString(tmp, json, StandardCharsets.UTF_8);
+            byte[] json = toJson(data).getBytes(StandardCharsets.UTF_8);
+            Path tmp = Files.createTempFile(dir == null ? Path.of(".") : dir, path.getFileName().toString(), ".tmp");
+            try (FileChannel ch = FileChannel.open(tmp, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                ch.write(ByteBuffer.wrap(json));
+                ch.force(true); // review M-3 / spec section 10: flush to disk before the atomic replace
+            }
             try {
                 Files.move(tmp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException e) {

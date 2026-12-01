@@ -52,7 +52,7 @@ public final class EmailComposer {
             }
         }
         body.append("\nCould you reply with an update, or let me know if anything is already done?\n\nThanks\n");
-        return new Draft(owner, clean(to), clean(subject), body.toString(), ids);
+        return new Draft(owner, clean(to), clean(subject), body.toString(), ids, overdue.size());
     }
 
     private static String line(int k, Item i, String owner, boolean overdue) {

@@ -29,9 +29,15 @@ abstract class BaseCommand implements Callable<Integer> {
 
     boolean quiet() { return local.quiet || parent.global.quiet; }
 
+    private LocalDate today;
+
+    /** Resolved once per command so filtering and rendering agree (review L-3). */
     LocalDate today() {
-        String t = pick(local.today, parent.global.today, null, null);
-        return t == null ? LocalDate.now() : isoDate("--today", t);
+        if (today == null) {
+            String t = pick(local.today, parent.global.today, null, null);
+            today = t == null ? LocalDate.now() : isoDate("--today", t);
+        }
+        return today;
     }
 
     ActionTrackService service() {
