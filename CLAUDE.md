@@ -27,7 +27,7 @@ input. Full list: `docs/requirements.md` §3.
 | Problem statement (verbatim + reconstruction) | `docs/00-problem-statement.md` | done |
 | Requirements (FR / NFR / BR / edge cases / AC / decisions) | `docs/requirements.md` | done, decisions resolved in spec §15 |
 | Specification / design (incl. HTTP API §16) | `docs/spec.md` | approved |
-| Test cases | `docs/test-cases.md` | after spec |
+| Test cases | `docs/test-cases.md` | done |
 | Implementation plan | `docs/implementation-plan.md` | after spec |
 | Tasks (checklist, one line per task) | `docs/tasks.md` | after plan |
 | Session plan / time budget | `docs/PLAN.md` | reference |
