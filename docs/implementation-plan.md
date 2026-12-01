@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Version | 1.0, **awaiting approval** |
+| Version | 1.0, **approved 2026-12-01**. **Stack superseded:** Java 21 per spec TD-12, mapping in `docs/tasks.md` §0. The architecture, algorithms and order are unchanged. |
 | Inputs | `docs/requirements.md`, `docs/spec.md` v1.1, `docs/test-cases.md` (219 TCs) |
 | Principle | Simplest design that meets the requirements. The spec holds the detail; this plan says **how and in what order** to build it. |
 

@@ -665,6 +665,7 @@ Thanks
 | **TD-07** | `followup --all` (one draft per owner with open items, in one run) | Not in v1. The brief's "per owner" is satisfied by one owner per call. | Add `--all` (small). Useful if the garbled brief meant batch drafting. |
 | **TD-08** | Unexpected parse exception in a file → skip the file (`internal parse error`) | Accept | Abort the whole ingest |
 | **TD-09** | Owner tokens resolve against the meeting's attendees first, then the global directory with a warning | Accept | Attendees only (more items would become `unknown`) |
+| **TD-12** | Implementation language (user decision 2026-12-01) | **Java 21 + Maven + picocli + Jackson + JUnit 5**, JDK HttpServer for the API. No frontend. Replaces the Python stack in §1.1 and §16.1. Behaviour, contracts and exit codes are unchanged. | Python (original) |
 | **TD-11** | API transport and auth (added with §16) | stdlib `http.server`, localhost only, bearer token from `ACTIONTRACK_API_TOKEN`, sequential request handling | FastAPI (adds dependencies) |
 
 Applied: `requirements.md` updated (E-39, BR-14, D-06 per TD-03; FR-42…FR-47 for the API). `CLAUDE.md` now points to `docs/spec.md`.

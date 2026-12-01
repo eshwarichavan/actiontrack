@@ -28,8 +28,8 @@ input. Full list: `docs/requirements.md` §3.
 | Requirements (FR / NFR / BR / edge cases / AC / decisions) | `docs/requirements.md` | done, decisions resolved in spec §15 |
 | Specification / design (incl. HTTP API §16) | `docs/spec.md` | approved |
 | Test cases | `docs/test-cases.md` | done |
-| Implementation plan | `docs/implementation-plan.md` | awaiting approval |
-| Tasks (checklist, one line per task) | `docs/tasks.md` | after plan |
+| Implementation plan | `docs/implementation-plan.md` | approved (stack superseded by Java, see tasks.md §0) |
+| Tasks (milestones M1–M12, T-01…T-45) | `docs/tasks.md` | awaiting approval |
 | Session plan / time budget | `docs/PLAN.md` | reference |
 | Conversation exports | `exports/` | one file per session |
 
@@ -57,38 +57,34 @@ Rules:
 - Tick items in `docs/tasks.md` as they are completed.
 - End every session with `/export` and save the export to `exports/NN-<phase>.md`.
 
-## 4. Technology stack (confirmed in spec §1.1)
+## 4. Technology stack (spec TD-12, details in `docs/tasks.md` §0)
 
-- **Python 3.11+**, standard library first.
-- CLI: `argparse`, exposed as the `actiontrack` console script. API: stdlib `http.server`, localhost, bearer token.
-- Dates: `datetime` plus our own resolver. No heavy NLP date libraries, because the rules must be deterministic.
-- Store: one JSON file (`.actiontrack/store.json`), atomic replace.
-- Tests: `pytest`.
+- **Java 21**, Maven (offline, cached versions), shaded jar. No frontend (CLI only).
+- CLI: picocli 4.1.4. API: JDK `com.sun.net.httpserver`, localhost, bearer token.
+- Dates: `java.time` plus our own rule table. No NLP date libraries, because the rules must be deterministic.
+- Store: one JSON file (`.actiontrack/store.json`) via Jackson 2.17.2, atomic move.
+- Tests: JUnit 5.10.3.
 - Email: Gmail MCP connector, **create-draft only**, via the `DraftSender` outbox (default) or mcp (spec §13).
 
-## 5. Architecture (target, details in the spec)
+## 5. Architecture (details: `docs/implementation-plan.md` §2–§3, Java mapping in `docs/tasks.md` §0)
 
 ```
-src/actiontrack/
-  cli.py          # argument parsing, output formatting, exit codes. No business logic.
-  scanner.py      # walk folder, classify files (.md / ignored / malformed + reason)
-  parser.py       # header/front-matter, checkbox extraction, skip code/comments/quotes
-  owners.py       # owner patterns, attendee-based resolution, ambiguity, placeholders
-  dates.py        # meeting-date parsing + relative due-date resolution (BR-10..BR-15)
-  dedupe.py       # normalisation key + merge/status propagation (BR-01..BR-06)
-  store.py        # persistence, stable IDs, atomic save
-  status.py       # effective status / overdue at query time (BR-16..BR-18)
-  followup.py     # compose email; DraftSender interface (outbox / mcp / dry-run)
-  service.py      # use-cases shared by CLI and API
-  api.py          # HTTP API: auth, validation, error mapping. No business logic.
-tests/
-  unit/           # one file per module
-  integration/    # full runs against notes/ fixture
-notes/            # sample input. READ-ONLY, never modify.
+src/main/java/com/actiontrack/
+  cli/        picocli commands + Render. Exit codes. No business logic.
+  service/    ActionTrackService: ingest / list / markDone / followup (shared by CLI and API)
+  parser/     NoteReader (file classification), NoteParser (header, body state machine, checkboxes)
+  owners/     OwnerParser, PeopleDirectory (resolution, ambiguity, lookup)
+  dates/      MeetingDates, DueDateResolver (rule table, BR-10..BR-15)
+  dedupe/     Normalizer, Merger (keys, IDs, merge), StatusRules (overdue at query time)
+  store/      JsonStore (atomic save)
+  followup/   EmailComposer, DraftSender (DryRun / Outbox / Mcp), ToolPolicy (never send)
+  api/        ApiServer (local HTTP API, spec §16)
+  model/ error/
+src/test/java/com/actiontrack/...   mirrors main. Test names carry TC IDs.
+notes/       sample input. READ-ONLY, never modify.
 ```
 
-Dependencies flow one way: `cli | api → service → (parser, owners, dates, dedupe, store)`.
-The modules are pure functions where possible, with I/O only in `scanner`, `store`, `cli` and the sender.
+Dependencies flow one way: `cli | api → service → (parser, owners, dates, dedupe, store, followup) → model/error`.
 
 ## 6. Business rules and constraints you must not break
 
@@ -111,9 +107,9 @@ Full list: `docs/requirements.md` §8 (BR-xx) and §9 (C-xx). Most important:
 
 ## 7. Coding conventions
 
-- PEP 8, type hints on all public functions, `from __future__ import annotations`.
-- Small pure functions. Dataclasses for `Note`, `ActionItem`, `IngestReport`.
-- No business logic in `cli.py`. No `print` outside `cli.py`.
+- Java 21 idioms: records for data, `final` classes, no Lombok, no Spring.
+- Small pure static/instance methods. Records for `Note`, `Mention`, `IngestReport`.
+- No business logic in `cli/`. No `System.out` outside `cli/`.
 - Errors: raise our own exceptions (`MalformedNoteError(reason)`, `AmbiguousOwnerError`, …),
   catch them at the per-file boundary in ingest, and never let them escape to a stack trace.
 - "Today" is always injected (`--today`), never read deep inside logic. This keeps tests deterministic.
@@ -123,17 +119,15 @@ Full list: `docs/requirements.md` §8 (BR-xx) and §9 (C-xx). Most important:
 ## 8. Testing
 
 ```bash
-pip install -e ".[dev]"
-pytest                       # all tests
-pytest tests/unit -q         # fast unit tests
-pytest -k br09               # tests for one rule
-actiontrack ingest notes/ --store /tmp/at.json --today 2026-10-15   # manual smoke run
+mvn -o -q verify                                   # build + all tests (offline)
+mvn -o test -Dtest=DueDateResolverTest             # one test class
+./actiontrack ingest notes/ --store target/at.json --today 2026-10-15   # smoke run
 ```
 
 - Every AC-xx in `docs/requirements.md` §13 has a matching test (see `docs/test-cases.md`).
 - Use `--today 2026-10-15` as the reference date for fixtures, unless a test says otherwise.
 - Integration tests use a temporary store and never the real Gmail connector. Use the
-  dry-run / fake `DraftSender`.
+  DryRun / fake `DraftSender`.
 - Before claiming a phase is done, run the full suite and the smoke run, and report real output.
 
 ## 9. Git
